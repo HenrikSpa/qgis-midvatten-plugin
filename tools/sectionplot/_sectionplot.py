@@ -163,7 +163,7 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
             lambda x: call_after_mouse_release(self, lambda: self.add_titlebar(self))
         )
         self.settingsdock_widget.topLevelChanged.connect(
-            lambda x: self.float_settings()
+            lambda x: call_after_mouse_release(self, self.float_settings)
         )
         self.include_views_check_box.clicked.connect(
             lambda x: self.fill_wlvltable(self.include_views_check_box.isChecked())
@@ -1084,9 +1084,10 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
             widget.show()
 
     def float_settings(self):
+        """Call only via call_after_mouse_release (see add_titlebar)."""
         dockwidget = getattr(self, "settingsdock_widget")
         if dockwidget.isWindow():
-            call_after_mouse_release(dockwidget, lambda: self.add_titlebar(dockwidget))
+            self.add_titlebar(dockwidget)
             dockwidget.setWindowTitle(
                 QCoreApplication.translate("SectionPlot", "Sectionplot settings")
             )
@@ -1107,7 +1108,7 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
             QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum
         )
         self.settingsdock_widget.topLevelChanged.connect(
-            lambda x: self.float_settings()
+            lambda x: call_after_mouse_release(self, self.float_settings)
         )
         self.settingsdock_widget.closeEvent = types.MethodType(
             self.dock_settings, self.settingsdock_widget

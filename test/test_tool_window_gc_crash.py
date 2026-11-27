@@ -112,9 +112,83 @@ CHILD_SCRIPT = textwrap.dedent(
 )
 
 
-def test_tool_window_survives_gc_after_dispatch(tmp_path):
+STRATIGRAPHY_CHILD_SCRIPT = textwrap.dedent(
+    """
+    import gc
+    import os
+    from unittest import mock
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from qgis.core import QgsApplication
+
+    app = QgsApplication([], True)
+    app.initQgis()
+    from qgis.PyQt import QtCore, QtWidgets, sip
+
+    import midvatten_plugin
+    from midvatten.tools import stratigraphy as st
+
+    st.defs.stratigraphy_table = lambda: "stratigraphy"
+    st.defs.geocolorsymbols = lambda: {}
+    st.defs.hydrocolors = lambda: {}
+    st.SurveyStore = mock.MagicMock()
+    st.SurveyStore.return_value.get_data.return_value = {}
+
+    main = QtWidgets.QMainWindow()
+    main.setObjectName("FAKE_QGIS_MAIN")
+    sip.transferto(main, None)
+    del main
+
+    def main_window():
+        return [
+            w for w in app.topLevelWidgets() if w.objectName() == "FAKE_QGIS_MAIN"
+        ][0]
+
+    iface = mock.MagicMock()
+    iface.mainWindow.side_effect = main_window
+    iface.activeLayer.return_value.selectedFeatureIds.return_value = [1]
+
+    plugin = midvatten_plugin.Midvatten.__new__(midvatten_plugin.Midvatten)
+    plugin.iface = iface
+    plugin.ms = mock.MagicMock()
+    plugin._open_tools = {}
+    plugin._live_tools = set()
+    spec = midvatten_plugin.ActionSpec(
+        id="plot_stratigraphy",
+        label="",
+        icon="",
+        menu="plot",
+        tool_class=st.Stratigraphy,
+        needs_db=False,
+    )
+    plugin._dispatch(spec)
+
+    def visible_surveys():
+        return [
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if isinstance(w, st.SurveyDialog) and w.isVisible()
+        ]
+
+    assert visible_surveys(), "survey dialog not shown"
+    gc.collect()
+    gc.collect()
+    app.processEvents()
+    surveys = visible_surveys()
+    assert surveys, "survey dialog vanished after garbage collection"
+    # Its signals still reach live Python slots.
+    surveys[0].rad_hydro.setChecked(True)
+    surveys[0].close()
+    app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+    assert not plugin._live_tools, "closed survey dialog still held"
+    print("CHILD_OK", flush=True)
+    """
+)
+
+
+def _run_child(tmp_path, child_script: str) -> None:
     script = tmp_path / "child.py"
-    script.write_text(CHILD_SCRIPT)
+    script.write_text(child_script)
     env = dict(os.environ)
     env.pop("SESSION_MANAGER", None)
     env["PYTHONPATH"] = os.pathsep.join(
@@ -130,3 +204,11 @@ def test_tool_window_survives_gc_after_dispatch(tmp_path):
     )
     assert result.returncode == 0, result.stderr[-3000:]
     assert "CHILD_OK" in result.stdout
+
+
+def test_tool_window_survives_gc_after_dispatch(tmp_path):
+    _run_child(tmp_path, CHILD_SCRIPT)
+
+
+def test_stratigraphy_window_survives_gc_after_dispatch(tmp_path):
+    _run_child(tmp_path, STRATIGRAPHY_CHILD_SCRIPT)

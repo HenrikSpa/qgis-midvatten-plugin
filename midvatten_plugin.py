@@ -561,8 +561,9 @@ class Midvatten:
             spec.callback()
             return
         tool = spec.tool_class(self.iface, self.ms)
-        self._keep_alive(tool)
-        tool.show()
+        window = tool.show()
+        # A plain-class tool returns the window it opened from show().
+        self._keep_alive(window if isinstance(window, QWidget) else tool)
         if spec.persistent:
             self._open_tools[spec.id] = tool
 

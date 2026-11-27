@@ -36,6 +36,7 @@ from qgis.core import (
     Qgis,
 )
 
+from midvatten.tools.utils.after_mouse_release import call_after_mouse_release
 from midvatten.tools.utils.file_utils import ui_path
 from midvatten.tools.utils.gui_utils import set_combobox
 
@@ -158,7 +159,9 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
     def init_ui(self):
         # connect signal
         self.push_button.clicked.connect(lambda x: self.draw_plot())
-        self.topLevelChanged.connect(lambda x: self.add_titlebar(self))
+        self.topLevelChanged.connect(
+            lambda x: call_after_mouse_release(self, lambda: self.add_titlebar(self))
+        )
         self.settingsdock_widget.topLevelChanged.connect(
             lambda x: self.float_settings()
         )
@@ -1066,6 +1069,11 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
             )
 
     def add_titlebar(self, widget):
+        """Give a floating dock min/max/close buttons.
+
+        Call only via call_after_mouse_release: changing window flags while
+        Qt is still dragging the dock crashes QGIS on Windows.
+        """
         if widget.isWindow():
             widget.setWindowFlags(
                 Qt.WindowType.Window
@@ -1078,7 +1086,7 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
     def float_settings(self):
         dockwidget = getattr(self, "settingsdock_widget")
         if dockwidget.isWindow():
-            self.add_titlebar(dockwidget)
+            call_after_mouse_release(dockwidget, lambda: self.add_titlebar(dockwidget))
             dockwidget.setWindowTitle(
                 QCoreApplication.translate("SectionPlot", "Sectionplot settings")
             )

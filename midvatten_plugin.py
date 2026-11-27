@@ -27,9 +27,10 @@ import shutil
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
+from functools import partial
 from typing import Callable, Optional
 
-from qgis.PyQt.QtCore import QCoreApplication, QDir, QSettings, QUrl
+from qgis.PyQt.QtCore import QCoreApplication, QDir, QObject, QSettings, QUrl
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QDialog, QMenu
 from qgis.core import QgsApplication
@@ -464,6 +465,7 @@ class Midvatten:
         self.translator = get_translate("midvatten")
         self.actions = []
         self._open_tools: dict = {}
+        self._live_tools: set = set()
         self._signals_connected = False
         self._actions_manifest: list[ActionSpec] = []
         self._qactions: dict[str, QAction] = {}
@@ -558,9 +560,24 @@ class Midvatten:
             spec.callback()
             return
         tool = spec.tool_class(self.iface, self.ms)
+        self._keep_alive(tool)
         tool.show()
         if spec.persistent:
             self._open_tools[spec.id] = tool
+
+    def _keep_alive(self, tool: object) -> None:
+        """Hold a Python reference to a tool until Qt destroys it.
+
+        Tool windows are Qt children of the QGIS main window, whose Python
+        wrapper nothing holds. Without this reference a garbage collection
+        frees the tool's Python side (including the lambdas connected to its
+        widgets) while the window stays on screen, and the next signal
+        crashes QGIS.
+        """
+        if not isinstance(tool, QObject):
+            return
+        self._live_tools.add(tool)
+        tool.destroyed.connect(partial(self._live_tools.discard, tool))
 
     def initGui(self) -> None:
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
@@ -719,9 +736,10 @@ class Midvatten:
             self._close_and_delete_later(settings_dialog)
             self.midvsettingsdialog = None
 
-        for tool in tuple(self._open_tools.values()):
+        for tool in {*self._open_tools.values(), *self._live_tools}:
             self._close_and_delete_later(tool)
         self._open_tools.clear()
+        self._live_tools.clear()
 
         menu = self.menu
         submenus = tuple(self._submenus.values())

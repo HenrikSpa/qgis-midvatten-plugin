@@ -42,12 +42,14 @@ import logging
 import traceback
 import unicodedata
 from functools import partial  # only to get combobox signals to work
+from typing import Optional
 
 from qgis.PyQt import QtPrintSupport, QtWidgets, QtCore, QtGui
 from qgis.PyQt.QtCore import QCoreApplication
 
 from midvatten.definitions import midvatten_defs as defs
 from midvatten.tools.utils import common_utils, db_utils, message_utils, string_utils
+from midvatten.tools.utils.gui_utils import WA_DeleteOnClose
 from midvatten.tools.utils.string_utils import returnunicode as ru
 
 log = logging.getLogger(__name__)
@@ -64,9 +66,10 @@ class Stratigraphy:
         self.store = None
         self.w = None
 
-    def show(self) -> None:
+    def show(self) -> Optional[QtWidgets.QDialog]:
+        """Show the survey dialog and return it, or None if none was shown."""
         self.layer = self.iface.activeLayer()
-        self.show_survey()
+        return self.show_survey()
 
     def init_store(self):
         try:  # return from SurveyStore is stored in self.store only if no object belonging to DataError class is created
@@ -116,10 +119,12 @@ class Stratigraphy:
             return
         common_utils.stop_waiting_cursor()  # Restores the mouse cursor to normal symbol
         # show widget
-        w = SurveyDialog()
+        w = SurveyDialog(self.iface.mainWindow())
+        w.setAttribute(WA_DeleteOnClose)
         w.widget.set_data(self.data)  # THIS IS ONLY TO SORT DATA!!
         w.show()
-        self.w = w  # save reference so it doesn't get deleted immediately        This has to be done both here and also in midvatten instance
+        self.w = w
+        return w
 
 
 class SurveyInfo:  # This class is to define the data structure...

@@ -50,6 +50,7 @@ def make_signal_plugin(iface):
     plugin.project_created = mock.Mock()
     plugin._signals_connected = False
     plugin._open_tools = {}
+    plugin._live_tools = set()
     plugin.actions = []
     plugin._actions_manifest = []
     plugin._qactions = {}

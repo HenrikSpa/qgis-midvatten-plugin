@@ -26,12 +26,13 @@ import logging
 import shutil
 import traceback
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QCoreApplication, QDir, QSettings, QUrl
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction, QDialog, QMenu
+from qgis.PyQt.QtWidgets import QAction, QDialog, QMenu, QWidget
 from qgis.core import QgsApplication
 
 import midvatten.midvsettingsdialog as midvsettingsdialog
@@ -53,6 +54,7 @@ from midvatten.tools.import_general_csv_gui import GeneralCsvImportGui
 from midvatten.tools.import_interlab4 import Interlab4Import
 from midvatten.tools.import_logger import LoggerImport
 from midvatten.tools.loadlayers import LoadLayers
+from midvatten.tools.utils.gui_utils import WA_DeleteOnClose
 from midvatten.tools.utils.layer_specs import LayerGroupName
 from midvatten.tools.loggereditor import LoggerEditor
 from midvatten.tools.midvsettings import MidvSettings
@@ -464,6 +466,7 @@ class Midvatten:
         self.translator = get_translate("midvatten")
         self.actions = []
         self._open_tools: dict = {}
+        self._live_tools: set = set()
         self._signals_connected = False
         self._actions_manifest: list[ActionSpec] = []
         self._qactions: dict[str, QAction] = {}
@@ -558,9 +561,27 @@ class Midvatten:
             spec.callback()
             return
         tool = spec.tool_class(self.iface, self.ms)
-        tool.show()
+        window = tool.show()
+        # A plain-class tool returns the window it opened from show().
+        self._keep_alive(window if isinstance(window, QWidget) else tool)
         if spec.persistent:
             self._open_tools[spec.id] = tool
+
+    def _keep_alive(self, tool: object) -> None:
+        """Hold a Python reference to a modeless tool window until Qt destroys it.
+
+        Tool windows are Qt children of the QGIS main window, whose Python
+        wrapper nothing holds. Without this reference a garbage collection
+        frees the tool's Python side (including the lambdas connected to its
+        widgets) while the window stays on screen, and the next signal
+        crashes QGIS. Only WA_DeleteOnClose windows are held, since only they
+        are destroyed (and released) on close; modal tools stay referenced by
+        _dispatch while exec() runs and persistent ones by _open_tools.
+        """
+        if not (isinstance(tool, QWidget) and tool.testAttribute(WA_DeleteOnClose)):
+            return
+        self._live_tools.add(tool)
+        tool.destroyed.connect(partial(self._live_tools.discard, tool))
 
     def initGui(self) -> None:
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
@@ -719,9 +740,10 @@ class Midvatten:
             self._close_and_delete_later(settings_dialog)
             self.midvsettingsdialog = None
 
-        for tool in tuple(self._open_tools.values()):
+        for tool in {*self._open_tools.values(), *self._live_tools}:
             self._close_and_delete_later(tool)
         self._open_tools.clear()
+        self._live_tools.clear()
 
         menu = self.menu
         submenus = tuple(self._submenus.values())

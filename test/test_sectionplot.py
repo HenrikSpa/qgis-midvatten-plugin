@@ -1023,6 +1023,38 @@ class SectionPlotMixin:
         assert list(secplot.figures) == [secplot.figure.number]
 
     @mock.patch("midvatten.tools.utils.message_utils.MessagebarAndLog")
+    def test_plot_section_floating_does_not_replot(self, mock_messagebar):
+        """Floating the dock must only show the window again.
+
+        SectionPlot.show() is the tool's entry point and rebuilds the plot
+        from the current map selection, so add_titlebar must not call it.
+        """
+        self._setup_two_point_section()
+
+        @mock.patch("midvatten.tools.utils.layer_utils.find_layer")
+        @mock.patch(
+            "midvatten.tools.utils.layer_utils.get_selected_object_names",
+            autospec=True,
+        )
+        @mock.patch("qgis.utils.iface", autospec=True)
+        def _test(self, mock_iface, mock_getselectedobjectnames, mock_findlayer):
+            mock_iface.mapCanvas.return_value.currentLayer.return_value = self.vlayer
+            self.iface.mapCanvas.return_value.currentLayer.return_value = self.vlayer
+            mock_findlayer.return_value.isEditable.return_value = False
+            mock_getselectedobjectnames.return_value = ("P1", "P2")
+            mock_iface.mapCanvas.return_value.layerCount.return_value = 0
+            self.midvatten.plot_section()
+            return self.midvatten.sectionplot
+
+        secplot = _test(self)
+        canvas = secplot.figure.canvas
+        with mock.patch.object(secplot, "create_new_plot") as mock_create_new_plot:
+            secplot.setFloating(True)
+            secplot.add_titlebar(secplot)
+        mock_create_new_plot.assert_not_called()
+        assert secplot.figure.canvas is canvas
+
+    @mock.patch("midvatten.tools.utils.message_utils.MessagebarAndLog")
     def test_plot_section_redraw_after_toolbar_creation_failed(self, mock_messagebar):
         self._redraw_after_failed_init_figure(
             mock.patch(

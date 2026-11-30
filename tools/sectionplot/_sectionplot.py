@@ -1083,7 +1083,10 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
                 | Qt.WindowType.WindowMaximizeButtonHint
                 | Qt.WindowType.WindowCloseButtonHint
             )
-            widget.show()
+            # setWindowFlags hides the widget. Use QWidget.show: SectionPlot
+            # overrides show() as the tool's entry point, which re-reads the
+            # map selection and rebuilds the plot.
+            QtWidgets.QWidget.show(widget)
 
     def float_settings(self):
         """Call only via call_after_mouse_release (see add_titlebar)."""

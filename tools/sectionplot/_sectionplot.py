@@ -919,13 +919,15 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
         if self.figure is None:
             return
 
+        # A draw that failed inside init_figure leaves a figure without the
+        # Qt toolbar, and possibly with pyplot's non-Qt canvas. Remove only
+        # the widgets that exist.
         previous_canvas = self.figure.canvas
-        previous_toolbar = previous_canvas.toolbar
-        self.layoutplot.removeWidget(previous_toolbar)
-        previous_toolbar.close()
-
-        self.layoutplot.removeWidget(previous_canvas)
-        previous_canvas.close()
+        previous_toolbar = getattr(previous_canvas, "toolbar", None)
+        for widget in (previous_toolbar, previous_canvas):
+            if isinstance(widget, QtWidgets.QWidget):
+                self.layoutplot.removeWidget(widget)
+                widget.close()
 
         fignum = self.figure.number
         if fignum in self.figures:

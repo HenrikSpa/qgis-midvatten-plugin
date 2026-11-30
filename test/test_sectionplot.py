@@ -974,6 +974,84 @@ class SectionPlotMixin:
         finally:
             plt.switch_backend(old_backend)
 
+    def _setup_two_point_section(self):
+        db_utils.sql_alter_db(
+            """INSERT INTO obs_lines (obsid, geometry) VALUES ('1', ST_GeomFromText('LINESTRING(633466.711659 6720684.24498, 633599.530455 6720727.016568)', 3006))"""
+        )
+        db_utils.sql_alter_db(
+            """INSERT INTO obs_points (obsid, geometry, h_gs, length) VALUES ('P1', ST_GeomFromText('POINT(633466 711659)', 3006), 2, 10)"""
+        )
+        db_utils.sql_alter_db(
+            """INSERT INTO obs_points (obsid, geometry, h_gs, length) VALUES ('P2', ST_GeomFromText('POINT(6720727 016568)', 3006), 3, 20)"""
+        )
+        self.create_and_select_vlayer()
+
+    def _redraw_after_failed_init_figure(self, failing_patch):
+        """Draw, fail a second draw inside init_figure, then draw again.
+
+        The failed draw leaves self.figure half built (its canvas lacks the
+        Qt toolbar). The third draw must still replace it cleanly.
+        """
+        self._setup_two_point_section()
+
+        @mock.patch("midvatten.tools.utils.layer_utils.find_layer")
+        @mock.patch(
+            "midvatten.tools.utils.layer_utils.get_selected_object_names",
+            autospec=True,
+        )
+        @mock.patch("qgis.utils.iface", autospec=True)
+        def _test(self, mock_iface, mock_getselectedobjectnames, mock_findlayer):
+            mock_iface.mapCanvas.return_value.currentLayer.return_value = self.vlayer
+            self.iface.mapCanvas.return_value.currentLayer.return_value = self.vlayer
+            mock_findlayer.return_value.isEditable.return_value = False
+            mock_getselectedobjectnames.return_value = ("P1", "P2")
+            mock_iface.mapCanvas.return_value.layerCount.return_value = 0
+            self.midvatten.plot_section()
+            secplot = self.midvatten.sectionplot
+            secplot.draw_plot()
+            with failing_patch, pytest.raises(RuntimeError):
+                secplot.draw_plot()
+            secplot.draw_plot()
+            return secplot
+
+        secplot = _test(self)
+        layout_widgets = [
+            secplot.layoutplot.itemAt(i).widget()
+            for i in range(secplot.layoutplot.count())
+        ]
+        assert layout_widgets == [secplot.figure.canvas, secplot.figure.canvas.toolbar]
+        assert list(secplot.figures) == [secplot.figure.number]
+
+    @mock.patch("midvatten.tools.utils.message_utils.MessagebarAndLog")
+    def test_plot_section_redraw_after_toolbar_creation_failed(self, mock_messagebar):
+        self._redraw_after_failed_init_figure(
+            mock.patch(
+                "midvatten.tools.sectionplot._sectionplot.NavigationToolbar",
+                side_effect=RuntimeError("toolbar failed"),
+            )
+        )
+
+    @mock.patch("midvatten.tools.utils.message_utils.MessagebarAndLog")
+    def test_plot_section_redraw_after_failure_with_agg_pyplot_canvas(
+        self, mock_messagebar
+    ):
+        """With a non-Qt pyplot backend the half-built figure's canvas is
+        not a QWidget at all."""
+        from midvatten.tools.sectionplot.figure import SectionPlotFigure
+
+        old_backend = plt.get_backend()
+        plt.switch_backend("agg")
+        try:
+            self._redraw_after_failed_init_figure(
+                mock.patch.object(
+                    SectionPlotFigure,
+                    "add_subplot",
+                    side_effect=RuntimeError("add_subplot failed"),
+                )
+            )
+        finally:
+            plt.switch_backend(old_backend)
+
     @mock.patch("midvatten.tools.utils.message_utils.MessagebarAndLog")
     def test_plot_section_detach_fig(self, mock_messagebar):
         """Test that detatching figure works and that the legend still has a working signal for edit_parameters"""

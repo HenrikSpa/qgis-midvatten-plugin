@@ -3,7 +3,7 @@ name=Midvatten
 qgisMinimumVersion=3.40
 description=A toolset that makes QGIS an interface for editing/viewing hydrogeological observational data (drillings, water levels, seismic data etc) stored in a SQLite or PostgreSQL database.
 about=The plugin is a toolset that makes QGIS an interface for editing/viewing hydrogeological observational data (drillings, water levels, seismic data etc) stored in a SQLite or PostgreSQL database. NOTE: This plugin requires the Python packages pandas and matplotlib (numpy is always present in QGIS). The qpip helper plugin (installed with Midvatten) offers to install them on first start — leave the preselected actions and press OK. This is a one-time step.
-version=2.0.8
+version=2.0.9
 author=Henrik Spångmyr, Josef Källgården
 email=midvattenplugin@midvatten.se
 repository=https://github.com/henrikspa/qgis-midvatten-plugin.git
@@ -23,6 +23,9 @@ hasProcessingProvider=no
 supportsQt6=True
 
 changelog=
+        Version 2.0.9:
+          - Section plot: Dragging the section plot out to float no longer redraws the plot from the current map selection. That redraw could fail, and the next click on Plot then gave "'NoneType' object has no attribute 'close'".
+          - Section plot: Clicking Plot again after a failed plot now draws a new plot instead of giving that error.
         Version 2.0.8:
           - Section plot: QGIS no longer crashes ("Windows fatal exception: access violation") when the section plot or its settings panel is dragged out to float (seen with QGIS 4.2 on Windows). The minimize/maximize buttons of the floating window now appear when the mouse button is released.
         Version 2.0.7:

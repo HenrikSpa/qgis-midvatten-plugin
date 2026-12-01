@@ -38,6 +38,7 @@ from midvatten.tools.utils.db_utils.db_settings_serde import db_settings_to_stri
 from midvatten.tools.utils.file_utils import ui_path
 from midvatten.tools.utils.gui_utils import WA_DeleteOnClose
 from midvatten.tools.utils.midvatten_utils import log_selected_files, warn_about_old_database
+from midvatten.tools.utils.qt_enum import enum_to_int
 
 log = logging.getLogger(__name__)
 
@@ -546,7 +547,7 @@ class MidvattenSettingsDock(QDockWidget, midvsettingsdock_ui_class):
 
     def set_location(self):
         dockarea = self.parent.dockWidgetArea(self)
-        self.ms.settingsdict["settingslocation"] = dockarea
+        self.ms.settingsdict["settingslocation"] = enum_to_int(dockarea)
         self.ms.save_settings("settingslocation")
 
     def ts_table_updated(self):

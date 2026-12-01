@@ -55,3 +55,35 @@ def test_settingsdialog_set_location_stores_int_for_pyqt6_enum():
     assert stub.ms.settingsdict["settingslocation"] == 2
     assert type(stub.ms.settingsdict["settingslocation"]) is int
     stub.ms.save_settings.assert_called_once_with("settingslocation")
+
+
+def test_set_location_round_trip_with_real_dock():
+    """Runs on the installed Qt (PyQt5 under QGIS 3, PyQt6 under QGIS 4)."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from qgis.PyQt.QtWidgets import QDockWidget, QMainWindow
+
+    from midvatten.midvsettingsdialog import MidvattenSettingsDock
+    from midvatten.tools.sectionplot._sectionplot import SectionPlot
+
+    for set_location, key in (
+        (SectionPlot.set_location, "secplotlocation"),
+        (MidvattenSettingsDock.set_location, "settingslocation"),
+    ):
+        for area in (
+            Qt.DockWidgetArea.LeftDockWidgetArea,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+        ):
+            main_window = QMainWindow()
+            dock = QDockWidget()
+            main_window.addDockWidget(area, dock)
+            dock.parent = main_window
+            dock.ms = SimpleNamespace(settingsdict={}, save_settings=mock.Mock())
+
+            set_location(dock)
+
+            stored = dock.ms.settingsdict[key]
+            assert type(stored) is int
+            assert Qt.DockWidgetArea(stored) == area
+            main_window.deleteLater()

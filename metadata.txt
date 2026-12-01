@@ -26,6 +26,7 @@ changelog=
         Version 2.0.9:
           - Section plot: Dragging the section plot out to float no longer redraws the plot from the current map selection. That redraw could fail, and the next click on Plot then gave "'NoneType' object has no attribute 'close'".
           - Section plot: Clicking Plot again after a failed plot now draws a new plot instead of giving that error.
+          - Section plot and Midvatten settings: Moving the window to another dock position no longer gives "int() argument must be ... not 'DockWidgetArea'" (QGIS 4).
         Version 2.0.8:
           - Section plot: QGIS no longer crashes ("Windows fatal exception: access violation") when the section plot or its settings panel is dragged out to float (seen with QGIS 4.2 on Windows). The minimize/maximize buttons of the floating window now appear when the mouse button is released.
         Version 2.0.7:

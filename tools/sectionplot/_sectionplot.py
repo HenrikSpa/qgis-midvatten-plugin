@@ -37,6 +37,7 @@ from qgis.core import (
 )
 
 from midvatten.tools.utils.after_mouse_release import call_after_mouse_release
+from midvatten.tools.utils.qt_enum import enum_to_int
 from midvatten.tools.utils.file_utils import ui_path
 from midvatten.tools.utils.gui_utils import set_combobox
 
@@ -1134,7 +1135,9 @@ class SectionPlot(qgis.PyQt.QtWidgets.QDockWidget, SecPlotUi, Ui_SecPlotDock):
         event.accept()
 
     def set_location(self):  # not ready
-        self.ms.settingsdict["secplotlocation"] = int(self.parent.dockWidgetArea(self))
+        self.ms.settingsdict["secplotlocation"] = enum_to_int(
+            self.parent.dockWidgetArea(self)
+        )
 
     # ----- Methods used by each figure instance as long as the figure is live -----
     def flash_section_line_position(self, event):
